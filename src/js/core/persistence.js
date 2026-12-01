@@ -62,8 +62,14 @@ export async function saveCurrentWorkflow(showMessage = true) {
     }
 }
 
+//function scheduleAutoSave() {
+  //  if (isRestoring) return;
+    //clearTimeout(saveTimer);
+    //saveTimer = setTimeout(() => saveCurrentWorkflow(false), 700);
+//}
 function scheduleAutoSave() {
-    if (isRestoring) return;
+    if (isRestoring || state.isTemplate) return;
+
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => saveCurrentWorkflow(false), 700);
 }
