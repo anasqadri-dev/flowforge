@@ -379,7 +379,7 @@ export async function renderTemplatesPage(container, isCurrent = () => true) {
         }
 
         cancelPendingAutoSave();
-        if (state.workflowId || state.nodes.length || state.connections.length) {
+      if (!state.isTemplate && (state.workflowId || state.nodes.length || state.connections.length)) {
           const savedCurrent = await saveCurrentWorkflow(false);
           if (!savedCurrent) throw new Error('Your current workflow could not be saved. The template was not loaded.');
         }
@@ -399,23 +399,46 @@ export async function renderTemplatesPage(container, isCurrent = () => true) {
           to: idMap.get(edge.to)
         }));
 
+        //state.workflowId = crypto.randomUUID();
+        //state.workflowName = template.name;
+        //state.createdAt = Date.now();
+        //replaceWorkflowState({ nodes, connections });
         state.workflowId = crypto.randomUUID();
-        state.workflowName = template.name;
-        state.createdAt = Date.now();
-        replaceWorkflowState({ nodes, connections });
+state.workflowName = template.name;
+state.createdAt = Date.now();
+state.isTemplate = true;
 
-        const savedTemplateWorkflow = await saveCurrentWorkflow(false);
-        cancelPendingAutoSave();
-        if (!savedTemplateWorkflow) {
-          throw new Error('The template was loaded in memory but could not be saved to IndexedDB.');
-        }
+replaceWorkflowState({ nodes, connections });
 
-        document.dispatchEvent(new CustomEvent('flowforge:workflow-loaded', {
-          detail: {
-            workflowId: savedTemplateWorkflow.id,
-            workflowName: savedTemplateWorkflow.name
-          }
-        }));
+//        const savedTemplateWorkflow = await saveCurrentWorkflow(false);
+  //      cancelPendingAutoSave();
+    //    if (!savedTemplateWorkflow) {
+      //    throw new Error('The template was loaded in memory but could not be saved to IndexedDB.');
+        //}
+cancelPendingAutoSave();
+
+document.dispatchEvent(new CustomEvent('flowforge:workflow-loaded', {
+  detail: {
+
+    workflowId: state.workflowId,
+    workflowName: state.workflowName
+  }
+}));
+        //document.dispatchEvent(new CustomEvent('flowforge:workflow-loaded', {
+          //detail: {
+            //workflowId: savedTemplateWorkflow.id,
+            //workflowName: savedTemplateWorkflow.name
+          //}
+        //}));
+
+    //    cancelPendingAutoSave();
+
+//document.dispatchEvent(new CustomEvent('flowforge:workflow-loaded', {
+  //detail: {
+    //workflowId: state.workflowId,
+    //workflowName: state.workflowName
+  //}
+//}));
 
         showNotification(`${template.name} loaded successfully!`);
         window.location.hash = '#builder';

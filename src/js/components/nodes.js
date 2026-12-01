@@ -354,7 +354,10 @@ function initializeRunButton() {
                 }
             }
 
-            await saveCurrentWorkflow(false);
+            //await saveCurrentWorkflow(false);
+            if (!state.isTemplate) {
+    await saveCurrentWorkflow(false);
+}
             document.dispatchEvent(new CustomEvent('flowforge:workflow-started', { detail: { totalSteps: state.nodes.length } }));
             const selectedFile = document.getElementById('workflow-input-file')?.files?.[0];
             const fileContext = selectedFile ? { __selectedFileText: await selectedFile.text(), __selectedFileName: selectedFile.name } : {};

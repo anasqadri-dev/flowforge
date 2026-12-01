@@ -48,8 +48,19 @@ export function getNodePortCounts(type) {
 }
 
 export function getAppNodeId(drawflowId) {
-    const node = editor?.getNodeFromId(drawflowId);
-    return node?.data?.appNodeId || drawflowToAppId.get(String(drawflowId)) || null;
+    // First check the saved ID mapping.
+    const mappedId = drawflowToAppId.get(String(drawflowId));
+
+    if (mappedId) return mappedId;
+
+    // Fallback: check Drawflow editor safely.
+    try {
+        const node = editor?.getNodeFromId(drawflowId);
+        return node?.data?.appNodeId || null;
+    } catch (error) {
+        console.warn('Could not resolve Drawflow node:', drawflowId, error);
+        return null;
+    }
 }
 export function registerDrawflowNode(drawflowId, appNodeId) {
     drawflowToAppId.set(String(drawflowId), appNodeId);
