@@ -6,8 +6,13 @@ import { renderSettingsPage } from '../pages/settings.js';
 import { renderTutorials, initTutorials } from '../pages/tutorials.js';
 import { initNodes } from '../components/nodes.js';
 import { refreshIcons } from './icons.js';
-import { waitForWorkflowRestore, createNewWorkflow, loadWorkflowById } from './persistence.js';
-import { getWorkflows, getRuns } from './database.js';
+import {
+    waitForWorkflowRestore,
+    createNewWorkflow,
+    loadWorkflowById,
+    deleteDashboardWorkflow
+} from './persistence.js';
+import { getWorkflows, getRuns, deleteWorkflow } from './database.js';
 import { duplicateWorkflow } from './advanced.js';
 
 function renderDashboard() {
@@ -56,7 +61,13 @@ async function loadDashboardData(showNotification) {
             <li class="dashboard-run-item">
                 <div><strong>${escapeHTML(workflow.name || 'Untitled Workflow')}</strong>
                 <p>Updated ${new Date(workflow.updatedAt || workflow.createdAt).toLocaleString()}</p><small class="muted-text">Workflow ID: ${escapeHTML(workflow.id)}</small></div>
-                <div class="dashboard-workflow-actions"><button type="button" class="btn-primary open-workflow" data-workflow-id="${escapeHTML(workflow.id)}">Open</button><button type="button" class="btn duplicate-workflow" data-workflow-id="${escapeHTML(workflow.id)}">Duplicate</button></div>
+         <div class="dashboard-workflow-actions">
+    <button type="button" class="btn-primary open-workflow" data-workflow-id="${escapeHTML(workflow.id)}">Open</button>
+
+    <button type="button" class="btn duplicate-workflow" data-workflow-id="${escapeHTML(workflow.id)}">Duplicate</button>
+
+    <button type="button" class="danger-button delete-workflow" data-workflow-id="${escapeHTML(workflow.id)}">Delete</button>
+</div>
             </li>
         `).join('') || '<li class="empty">No saved workflows yet. Create your first workflow.</li>';
 
@@ -76,6 +87,31 @@ async function loadDashboardData(showNotification) {
                 }
             });
         });
+        saved.querySelectorAll('.delete-workflow').forEach(button => {
+    button.addEventListener('click', async () => {
+        const workflowId = button.dataset.workflowId;
+
+        const confirmed = window.confirm(
+            'Are you sure you want to delete this workflow? This action cannot be undone.'
+        );
+
+        if (!confirmed) return;
+
+        button.disabled = true;
+
+        try {
+            await deleteDashboardWorkflow(workflowId);
+
+            await loadDashboardData(showNotification);
+
+            showNotification('Workflow deleted successfully.');
+        } catch (error) {
+            console.error('Workflow deletion failed:', error);
+            showNotification('Unable to delete workflow.');
+            button.disabled = false;
+        }
+    });
+});
     }
 
     const recent = document.getElementById('recent-runs');
