@@ -6,7 +6,7 @@ const drawflowToAppId = new Map();
 
 const nodePorts = {
     'Manual Start': { inputs: 0, outputs: 1 }, 'Timer (Schedule)': { inputs: 0, outputs: 1 },
-    'Read File': { inputs: 0, outputs: 1 },
+    'Read File': { inputs: 1, outputs: 1 },
     'HTTP Request': { inputs: 1, outputs: 1 }, 'Transform Data': { inputs: 1, outputs: 1 },
     'Set Variable': { inputs: 1, outputs: 1 }, 'Wait': { inputs: 1, outputs: 1 },
     'Condition': { inputs: 1, outputs: 2 }, 'Loop': { inputs: 1, outputs: 1 },
