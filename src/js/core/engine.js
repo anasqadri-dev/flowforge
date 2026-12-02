@@ -6,8 +6,19 @@ const activeExecutions = new Map();
 export function pauseWorkflow(runId) { const control = activeExecutions.get(runId); if (control) { control.paused = true; publishExecutionEvent('flowforge:debug-paused', { runId }); return true; } return false; }
 export function resumeWorkflow(runId) { const control = activeExecutions.get(runId); if (!control) return false; control.paused = false; control.stepBudget = Infinity; control.release?.(); control.release = null; publishExecutionEvent('flowforge:debug-resumed', { runId }); return true; }
 export function stepWorkflow(runId) { const control = activeExecutions.get(runId); if (!control) return false; control.stepBudget = 1; control.paused = false; control.release?.(); control.release = null; publishExecutionEvent('flowforge:debug-step', { runId }); return true; }
-export function cancelWorkflow(runId) { const control = activeExecutions.get(runId); if (!control) return false; control.cancelled = true; control.paused = false; control.release?.(); control.release = null; publishExecutionEvent('flowforge:debug-cancelled', { runId }); return true; }
+export function cancelWorkflow(runId) {
+    const control = activeExecutions.get(runId);
+    if (!control) return false;
 
+    control.cancelled = true;
+    control.abortController.abort();
+    control.paused = false;
+    control.release?.();
+    control.release = null;
+
+    publishExecutionEvent('flowforge:debug-cancelled', { runId });
+    return true;
+}
 
 function publishExecutionEvent(name, detail) {
     if (typeof document !== 'undefined') {
@@ -39,6 +50,11 @@ function validateGraph(nodes, connections) {
             throw new Error('A connection references a node that does not exist.');
         }
         if (edge.from === edge.to) throw new Error('A node cannot connect to itself.');
+        const targetNode = nodeMap.get(edge.to);
+
+if (['Manual Start', 'Timer (Schedule)'].includes(targetNode.type)) {
+    throw new Error('Start nodes cannot receive incoming connections.');
+}
         const key = `${edge.from}->${edge.to}`;
         if (edgeKeys.has(key)) throw new Error('Duplicate workflow connections are not allowed.');
         edgeKeys.add(key);
@@ -138,7 +154,15 @@ export async function runWorkflow(nodes, connections, initialContext = {}, metad
     const startedAt = Date.now();
     const [globalVariables, environment] = await Promise.all([getGlobalVariables().catch(() => ({})), getEnvironmentProfiles().catch(() => ({ active: 'Development', profiles: {} }))]);
     const context = { ...globalVariables, ...(environment.profiles?.[environment.active] || {}), ...initialContext };
-    const control = { paused: Boolean(metadata.debugPaused), cancelled: false, stepBudget: Infinity, release: null };
+   const abortController = new AbortController();
+
+const control = {
+    paused: Boolean(metadata.debugPaused),
+    cancelled: false,
+    stepBudget: Infinity,
+    release: null,
+    abortController
+};
     activeExecutions.set(runId, control);
     const steps = [];
     let status = 'success';
@@ -187,7 +211,7 @@ export async function runWorkflow(nodes, connections, initialContext = {}, metad
             const retries = Math.min(Math.max(Number(node.config?.retryCount) || 0, 0), 5);
             for (let attempt = 0; attempt <= retries; attempt++) {
                 try {
-                    output = await handler(node.config || {}, context);
+                   output = await handler(node.config || {}, context, control.abortController.signal);
                     break;
                 } catch (error) {
                     if (attempt >= retries) throw error;
