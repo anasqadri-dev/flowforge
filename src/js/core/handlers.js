@@ -184,13 +184,28 @@ export const handlers = {
         catch (error) { return { valid: false, error: error.message }; }
     },
 
-    'Filter Array': async (config, context) => {
+    'Filter Array': async (config, context, signal, previousOutput) => {
+        // Explicit input remains supported; otherwise use the connected node.
+        const configuredInput = String(config.input ?? '').trim();
+        let source = configuredInput ? interpolate(configuredInput, context) : previousOutput;
+        if (source && !Array.isArray(source) && typeof source === 'object') {
+            source = source.items ?? source.records ?? source.data ?? source.text ?? source.content ?? source;
+        }
         let items;
-        try { items = JSON.parse(interpolate(config.input || '[]', context)); }
-        catch { throw new Error('Filter Array: input must be a valid JSON array.'); }
-        if (!Array.isArray(items)) throw new Error('Filter Array: input must be an array.');
+        if (Array.isArray(source)) {
+            items = source;
+        } else if (typeof source === 'string') {
+            try { items = JSON.parse(source); }
+            catch { items = source.split(/\r?\n/).map(line => line.trim()).filter(Boolean); }
+        } else {
+            throw new Error('Filter Array: connect a node that outputs an array, JSON text, or newline-separated text.');
+        }
+        if (!Array.isArray(items)) throw new Error('Filter Array: input must be an array or newline-separated text.');
         const expected = interpolate(config.value ?? '', context);
-        const actual = item => String(resolvePath({ item }, 'item.' + (config.path || '')) ?? '');
+        const actual = item => {
+            if (!config.path) return String(item ?? '');
+            return String(resolvePath({ item }, 'item.' + config.path) ?? '');
+        };
         const filtered = items.filter(item => {
             const value = actual(item);
             switch (config.operator || '==') {
@@ -316,12 +331,24 @@ export const handlers = {
         if (typeof context.__selectedFileText !== 'string') throw new Error('Choose an input file in the Builder before running this workflow.');
         return { name: context.__selectedFileName || 'selected-file', size: context.__selectedFileText.length, text: context.__selectedFileText };
     },
-    'Create File': async (config, context) => ({
-        filename: config.filename || 'flowforge-output.txt',
-        content: interpolate(config.content || '', context),
-        mimeType: config.mimeType || 'text/plain;charset=utf-8',
-        readyToDownload: true
-    }),
+    'Create File': async (config, context, signal, previousOutput) => {
+        const configuredContent = String(config.content ?? '').trim();
+        let source = configuredContent ? interpolate(configuredContent, context) : previousOutput;
+        if (source && typeof source === 'object' && !Array.isArray(source)) {
+            source = source.items ?? source.records ?? source.data ?? source.text ?? source.content ?? source;
+        }
+        const content = source === undefined
+            ? ''
+            : typeof source === 'string'
+                ? source
+                : JSON.stringify(source, null, 2);
+        return {
+            filename: config.filename || 'flowforge-output.txt',
+            content,
+            mimeType: config.mimeType || (typeof source === 'string' ? 'text/plain;charset=utf-8' : 'application/json;charset=utf-8'),
+            readyToDownload: true
+        };
+    },
     'Run Sub-workflow': async (config, context) => {
         if (!config.workflowId) throw new Error('Enter a saved workflow ID in the node settings.');
         const { getWorkflow } = await import('./database.js');
@@ -332,8 +359,12 @@ export const handlers = {
         if (result.status !== 'success') throw new Error('Sub-workflow failed: ' + (result.error || 'Unknown error'));
         return { runId: result.id, workflowName: result.workflowName, steps: result.steps.length, finalContext: result.finalContext };
     },
-    'Write to Log': async (config, context) => {
-        const message = interpolate(config.message || '', context);
+    'Write to Log': async (config, context, signal, previousOutput) => {
+        const configuredMessage = String(config.message ?? '').trim();
+        const source = configuredMessage ? interpolate(configuredMessage, context) : previousOutput;
+        const message = source === undefined
+            ? 'Workflow executed successfully!'
+            : typeof source === 'string' ? source : JSON.stringify(source, null, 2);
         return { message, loggedInApp: true };
     }
 };
