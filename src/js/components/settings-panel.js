@@ -243,7 +243,7 @@ export function renderSettingsPanel(boxName, config = {}, currentNodeId = null) 
       formFields = '<p class="no-settings">Choose a file using the Builder input-file control before running this workflow.</p>';
       break;
     case 'Create File':
-      formFields = inputField('Filename', 'file-name', config.filename || 'flowforge-output.txt') + inputField('MIME Type', 'file-mime', config.mimeType || 'text/plain;charset=utf-8') + textareaField('File Content', 'file-content', config.content || '', 'Use {{variables}} to insert workflow data.');
+      formFields = inputField('Filename', 'file-name', config.filename || 'flowforge-output.txt') + inputField('MIME Type', 'file-mime', config.mimeType || 'text/plain;charset=utf-8') + textareaField('File Content', 'file-content', config.content || '', 'Leave blank to use connected node output', false);
       break;
     case 'Run Sub-workflow':
       formFields = inputField('Saved Workflow ID', 'sub-workflow-id', config.workflowId || '', 'text', 'Paste a saved workflow ID');
