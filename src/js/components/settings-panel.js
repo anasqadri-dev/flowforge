@@ -269,7 +269,7 @@ export function renderSettingsPanel(boxName, config = {}, currentNodeId = null) 
     case 'Array Length':
     case 'Merge Data':
       formFields = `
-        ${textareaField('JSON / Array Input', 'data-input', config.input || '', '[{"name":"Ada","active":true}]')}
+        ${textareaField('JSON / Array Input', 'data-input', config.input || '', 'Automatically uses connected node output', false)}
         ${boxName === 'Filter Array' ? inputField('Property Path', 'data-path', config.path || 'active', 'text', 'active') : ''}
         ${boxName === 'Filter Array' ? selectField('Comparison', 'data-operator', ['==','!=','contains','>','<'], config.operator || '==') : ''}
         ${boxName === 'Filter Array' ? inputField('Compare Value', 'data-value', config.value || 'true') : ''}
