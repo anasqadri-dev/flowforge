@@ -211,7 +211,9 @@ const control = {
             const retries = Math.min(Math.max(Number(node.config?.retryCount) || 0, 0), 5);
             for (let attempt = 0; attempt <= retries; attempt++) {
                 try {
-                   output = await handler(node.config || {}, context, control.abortController.signal);
+                   const incoming = graph.reverse.get(node.id) || [];
+                    const previousOutput = incoming.length ? context[incoming[0].from] : undefined;
+                    output = await handler(node.config || {}, context, control.abortController.signal, previousOutput);
                     break;
                 } catch (error) {
                     if (attempt >= retries) throw error;
