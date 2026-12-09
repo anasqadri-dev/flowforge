@@ -80,6 +80,50 @@ assert.deepEqual(
 );
 assert.equal(loopResult.steps.filter(step => step.nodeId === 'after').length, 1);
 
+
+ // Regression: connected node outputs flow automatically through the file
+ // read -> filter -> create file -> log pipeline without UUID placeholders.
+const filePipeline = [
+  node('start', 'Manual Start'),
+  node('read', 'Read File'),
+  node('filter', 'Filter Array', { path: 'department', operator: '==', value: 'SE' }),
+  node('create', 'Create File', { filename: 'filtered-students.json' }),
+  node('log', 'Write to Log')
+];
+const filePipelineResult = await runWorkflow(filePipeline, [
+  edge('start', 'read'),
+  edge('read', 'filter'),
+  edge('filter', 'create'),
+  edge('create', 'log')
+], {
+  __selectedFileName: 'students.json',
+  __selectedFileText: JSON.stringify([
+    { name: 'Ali', department: 'SE' },
+    { name: 'Sara', department: 'CS' },
+    { name: 'Ahmed', department: 'SE' }
+  ])
+});
+assert.equal(filePipelineResult.status, 'success', filePipelineResult.error);
+assert.deepEqual(filePipelineResult.steps.find(step => step.nodeId === 'filter').output.items.map(item => item.name), ['Ali', 'Ahmed']);
+const createdFile = filePipelineResult.steps.find(step => step.nodeId === 'create').output;
+assert.equal(createdFile.filename, 'filtered-students.json');
+assert.deepEqual(JSON.parse(createdFile.content).map(item => item.name), ['Ali', 'Ahmed']);
+const pipelineLog = filePipelineResult.steps.find(step => step.nodeId === 'log').output.message;
+assert.match(pipelineLog, /filtered-students\.json/);
+assert.match(pipelineLog, /Ali/);
+
+// Plain-text files are treated as one item per line by Filter Array.
+const textPipeline = [
+  node('start', 'Manual Start'),
+  node('read', 'Read File'),
+  node('filter', 'Filter Array', { operator: 'contains', value: 'keep' })
+];
+const textPipelineResult = await runWorkflow(textPipeline, [
+  edge('start', 'read'), edge('read', 'filter')
+], { __selectedFileText: 'keep this\ndiscard this\nkeep that' });
+assert.equal(textPipelineResult.status, 'success', textPipelineResult.error);
+assert.deepEqual(textPipelineResult.steps.at(-1).output.items, ['keep this', 'keep that']);
+
 // Invalid graphs must fail cleanly instead of leaving a run in a stale state.
 const invalid = await runWorkflow([node('action', 'Write to Log', { message: 'no trigger' })], []);
 assert.equal(invalid.status, 'error');
